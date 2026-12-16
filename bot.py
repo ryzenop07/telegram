@@ -197,7 +197,7 @@ async def help_cmd(client, message: Message):
     is_super = is_owner or is_super_owner(message.from_user.id)
     owner_section = (
         "👤 **Users** _(owner/super-owner)_\n"
-        "`/adduser [user_id]` — Kisi ko access do\n"
+        "`/adduser [user_id] +91XXXXXXXXXX` — Kisi ko access do (bot khud OTP maangega)\n"
         "`/removeuser [user_id]` — Access hatao\n"
         "`/listusers` — Allowed users dekho\n"
         "`/getsession [phone]` — Kisi bhi number ka session bot se generate karo\n\n"
