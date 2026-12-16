@@ -395,23 +395,121 @@ async def listsuperowners_cmd(client, message: Message):
 
 
 # ── /adduser ───────────────────────────────────────────────────────────────────
+# adduser_states: owner_id -> {uid, phone, client, hash, step}
+adduser_states: dict = {}
+
 @bot_app.on_message(filters.command("adduser") & filters.private & owner_filter)
 async def adduser_cmd(client, message: Message):
-    parts = message.text.split(maxsplit=1)
-    if len(parts) < 2:
-        await message.reply("Usage: /adduser [user_id]")
+    parts = message.text.split(maxsplit=2)
+    if len(parts) < 3:
+        await message.reply("Usage: `/adduser [user_id] +91XXXXXXXXXX`")
         return
     try:
         uid = int(parts[1].strip())
-        if uid == config.OWNER_ID:
-            await message.reply("Owner ko add karne ki zaroorat nahi.")
-            return
-        if add_allowed_user(uid, message.from_user.id):
-            await message.reply(f"✅ User `{uid}` ko access de diya.\nUser ko bole ki bot ko `/login [phone]` karein taaki unke groups sync ho sakein.")
-        else:
-            await message.reply(f"ℹ️ User `{uid}` already allowed hai.")
     except ValueError:
         await message.reply("Numeric user ID chahiye.")
+        return
+    if uid == config.OWNER_ID:
+        await message.reply("Owner ko add karne ki zaroorat nahi.")
+        return
+    phone = parts[2].strip().replace(" ", "")
+    status_msg = await message.reply(f"🔄 `{phone}` pe OTP bheja ja raha hai...")
+    try:
+        prev = adduser_states.get(message.from_user.id, {})
+        if prev.get("client"):
+            try:
+                await prev["client"].disconnect()
+            except Exception:
+                pass
+        temp = Client(f"gs_{phone.replace('+','')}", api_id=config.API_ID, api_hash=config.API_HASH, in_memory=True)
+        await temp.connect()
+        sent = await temp.send_code(phone)
+        adduser_states[message.from_user.id] = {
+            "uid": uid, "phone": phone,
+            "client": temp, "hash": sent.phone_code_hash, "step": "otp"
+        }
+        await status_msg.edit_text(
+            f"📩 OTP bhej diya `{phone}` pe!\n"
+            f"Ab seedha OTP type karke bhejo:"
+        )
+    except Exception as e:
+        await status_msg.edit_text(f"❌ Error: `{e}`")
+
+
+@bot_app.on_message(filters.private & owner_filter & ~filters.command(""))
+async def adduser_conversation(client, message: Message):
+    owner_id = message.from_user.id
+    state = adduser_states.get(owner_id)
+    if not state:
+        return
+    text = (message.text or "").strip()
+    temp = state["client"]
+
+    if state["step"] == "otp":
+        code = text.replace(" ", "").replace("-", "")
+        status_msg = await message.reply("🔄 Verifying OTP...")
+        try:
+            await temp.sign_in(phone_number=state["phone"], phone_code_hash=state["hash"], phone_code=code)
+        except SessionPasswordNeeded:
+            state["step"] = "pwd"
+            await status_msg.edit_text("🔒 2FA password bhejo:")
+            return
+        except PhoneCodeInvalid:
+            await status_msg.edit_text("❌ Galat OTP. Dobara bhejo:")
+            return
+        except PhoneCodeExpired:
+            adduser_states.pop(owner_id, None)
+            await status_msg.edit_text("❌ OTP expire. `/adduser` dobara karo.")
+            return
+        except Exception as e:
+            await status_msg.edit_text(f"❌ Error: `{e}`")
+            return
+        await _finish_adduser(owner_id, temp, state, status_msg)
+
+    elif state["step"] == "pwd":
+        status_msg = await message.reply("🔄 Verifying 2FA...")
+        try:
+            await temp.check_password(text)
+        except PasswordHashInvalid:
+            await status_msg.edit_text("❌ Galat password. Dobara bhejo:")
+            return
+        except Exception as e:
+            await status_msg.edit_text(f"❌ Error: `{e}`")
+            return
+        await _finish_adduser(owner_id, temp, state, status_msg)
+
+
+async def _finish_adduser(owner_id, temp, state, status_msg):
+    uid = state["uid"]
+    try:
+        sstr = await temp.export_session_string()
+        me = await temp.get_me()
+        await temp.disconnect()
+        adduser_states.pop(owner_id, None)
+        # Add to allowed users + save session
+        add_allowed_user(uid, owner_id)
+        update_user_session(uid, phone=state["phone"], session_string=sstr)
+        # Start client
+        uclient = Client(
+            f"user_{uid}",
+            api_id=config.API_ID,
+            api_hash=config.API_HASH,
+            session_string=sstr,
+            parse_mode=ParseMode.MARKDOWN
+        )
+        await uclient.start()
+        user_clients[uid] = uclient
+        set_client(uclient, uid)
+        register_client(uid, uclient)
+        await status_msg.edit_text(
+            f"✅ **User Added & Connected!**\n"
+            f"👤 {me.first_name} (`{me.id}`)\n"
+            f"📞 `{state['phone']}`\n\n"
+            f"⏳ DB groups mein auto-join ho raha hai..."
+        )
+        await auto_join_db_groups(uclient, uid, notify_chat_id=status_msg.chat.id)
+    except Exception as e:
+        await status_msg.edit_text(f"❌ Session save error: `{e}`")
 
 # ── /removeuser ────────────────────────────────────────────────────────────────
 @bot_app.on_message(filters.command("removeuser") & filters.private & owner_filter)
