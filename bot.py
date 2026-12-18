@@ -1613,9 +1613,11 @@ async def debug_all(client, message: Message):
 async def main():
     await bot_app.start()
     logger.info("Bot client started.")
+    start_scheduler()
+    logger.info("Bot running. Ctrl+C to stop.")
 
     async def _load_all_sessions():
-        # Owner user client
+        await asyncio.sleep(5)  # Wait 5s — let bot_app dispatcher fully settle
         if user_app is not None:
             try:
                 await user_app.start()
@@ -1627,7 +1629,6 @@ async def main():
                 logger.error(f"Failed to start owner user_app: {e}")
         else:
             logger.warning("Owner user_app is None — skipping. Use /login or /session.")
-        # Other users
         for uid, phone, sname, sstr in get_all_user_sessions():
             if uid == config.OWNER_ID:
                 continue
@@ -1636,8 +1637,8 @@ async def main():
                     f"user_{uid}",
                     api_id=config.API_ID,
                     api_hash=config.API_HASH,
-                    session_string=sstr if sstr else None,
-                    session_name=sname if sname and not sstr else None,
+                    session_string=sstr,
+                    in_memory=True,
                     parse_mode=ParseMode.MARKDOWN
                 ) if sstr else Client(
                     sname,
@@ -1655,8 +1656,6 @@ async def main():
                 logger.error(f"Failed to start session for user {uid}: {e}")
 
     asyncio.create_task(_load_all_sessions())
-    start_scheduler()
-    logger.info("Bot running. Ctrl+C to stop.")
 
     try:
         await asyncio.Future()
