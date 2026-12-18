@@ -1608,6 +1608,7 @@ async def unauthorized(client, message: Message):
 # ── Main ───────────────────────────────────────────────────────────────────────
 async def main():
     start_scheduler()
+    await asyncio.sleep(0)  # yield to let scheduler attach to current loop
 
     # Start Owner user client
     await user_app.start()

@@ -435,10 +435,10 @@ def reload_schedules():
 
 
 def start_scheduler():
-    reload_schedules()
     if not scheduler.running:
         scheduler.start()
         logger.info("Scheduler started.")
+    reload_schedules()
 
 
 def stop_scheduler():
