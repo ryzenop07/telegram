@@ -1608,9 +1608,6 @@ async def unauthorized(client, message: Message):
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 async def main():
-    start_scheduler()
-    await asyncio.sleep(0)  # yield to let scheduler attach to current loop
-
     # Start Owner user client
     await user_app.start()
     user_clients[config.OWNER_ID] = user_app
@@ -1666,6 +1663,7 @@ async def main():
                 logger.error(f"Failed to start session for user {uid}: {e}")
 
     asyncio.create_task(_load_sessions())
+    start_scheduler()
     logger.info("Bot running. Ctrl+C to stop.")
 
     # Attach warn handler to all user clients
