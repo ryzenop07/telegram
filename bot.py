@@ -438,7 +438,7 @@ async def adduser_cmd(client, message: Message):
         await status_msg.edit_text(f"❌ Error: `{e}`")
 
 
-@bot_app.on_message(filters.private & owner_filter & ~filters.command(""))
+@bot_app.on_message(filters.private & owner_filter & ~filters.regex(r'^/'))
 async def adduser_conversation(client, message: Message):
     owner_id = message.from_user.id
     state = adduser_states.get(owner_id)
