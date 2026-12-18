@@ -66,22 +66,19 @@ if _owner_sstr:
         api_id=config.API_ID,
         api_hash=config.API_HASH,
         session_string=_owner_sstr,
+        in_memory=True,
         parse_mode=ParseMode.MARKDOWN
     )
 else:
-    user_app = Client(
-        "user_session",
-        api_id=config.API_ID,
-        api_hash=config.API_HASH,
-        phone_number=config.PHONE_NUMBER,
-        parse_mode=ParseMode.MARKDOWN
-    )
+    user_app = None
+    logger.warning("[startup] No owner session — user_app will not start. Use /login or /session.")
 
 bot_app = Client(
     "bot_session",
     api_id=config.API_ID,
     api_hash=config.API_HASH,
     bot_token=config.BOT_TOKEN,
+    in_memory=True,
     parse_mode=ParseMode.MARKDOWN
 )
 
@@ -89,7 +86,7 @@ def get_user_client(uid: int):
     """Return Pyrogram user client for given Telegram user ID."""
     if uid in user_clients:
         return user_clients[uid]
-    if uid == config.OWNER_ID:
+    if uid == config.OWNER_ID and user_app is not None:
         return user_app
     return None
 
@@ -1616,11 +1613,17 @@ async def main():
 
     async def _load_all_sessions():
         # Owner user client
-        await user_app.start()
-        user_clients[config.OWNER_ID] = user_app
-        set_client(user_app, config.OWNER_ID)
-        register_client(config.OWNER_ID, user_app)
-        logger.info("Owner user client started.")
+        if user_app is not None:
+            try:
+                await user_app.start()
+                user_clients[config.OWNER_ID] = user_app
+                set_client(user_app, config.OWNER_ID)
+                register_client(config.OWNER_ID, user_app)
+                logger.info("Owner user client started.")
+            except Exception as e:
+                logger.error(f"Failed to start owner user_app: {e}")
+        else:
+            logger.warning("Owner user_app is None — skipping. Use /login or /session.")
         # Other users
         for uid, phone, sname, sstr in get_all_user_sessions():
             if uid == config.OWNER_ID:
