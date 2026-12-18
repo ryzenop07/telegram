@@ -1614,64 +1614,43 @@ async def main():
     await bot_app.start()
     logger.info("Bot client started.")
 
-    # Start Owner user client
-    await user_app.start()
-    user_clients[config.OWNER_ID] = user_app
-    set_client(user_app, config.OWNER_ID)
-    register_client(config.OWNER_ID, user_app)
-    logger.info("Owner user client started.")
-
-    # Load saved user sessions in background (non-blocking)
-    async def _load_sessions():
+    async def _load_all_sessions():
+        # Owner user client
+        await user_app.start()
+        user_clients[config.OWNER_ID] = user_app
+        set_client(user_app, config.OWNER_ID)
+        register_client(config.OWNER_ID, user_app)
+        logger.info("Owner user client started.")
+        # Other users
         for uid, phone, sname, sstr in get_all_user_sessions():
             if uid == config.OWNER_ID:
                 continue
             try:
-                if sstr:
-                    uclient = Client(
-                        f"user_{uid}",
-                        api_id=config.API_ID,
-                        api_hash=config.API_HASH,
-                        session_string=sstr,
-                        parse_mode=ParseMode.MARKDOWN
-                    )
-                    await uclient.start()
-                    user_clients[uid] = uclient
-                    set_client(uclient, uid)
-                    register_client(uid, uclient)
-                    logger.info(f"Loaded session for user {uid}")
-                    asyncio.create_task(auto_join_db_groups(uclient, uid))
-                elif sname:
-                    uclient = Client(
-                        sname,
-                        api_id=config.API_ID,
-                        api_hash=config.API_HASH,
-                        parse_mode=ParseMode.MARKDOWN
-                    )
-                    await uclient.start()
-                    user_clients[uid] = uclient
-                    set_client(uclient, uid)
-                    register_client(uid, uclient)
-                    logger.info(f"Loaded session file for user {uid}")
-                    asyncio.create_task(auto_join_db_groups(uclient, uid))
+                uclient = Client(
+                    f"user_{uid}",
+                    api_id=config.API_ID,
+                    api_hash=config.API_HASH,
+                    session_string=sstr if sstr else None,
+                    session_name=sname if sname and not sstr else None,
+                    parse_mode=ParseMode.MARKDOWN
+                ) if sstr else Client(
+                    sname,
+                    api_id=config.API_ID,
+                    api_hash=config.API_HASH,
+                    parse_mode=ParseMode.MARKDOWN
+                )
+                await uclient.start()
+                user_clients[uid] = uclient
+                set_client(uclient, uid)
+                register_client(uid, uclient)
+                logger.info(f"Loaded session for user {uid}")
+                asyncio.create_task(auto_join_db_groups(uclient, uid))
             except Exception as e:
                 logger.error(f"Failed to start session for user {uid}: {e}")
 
-    asyncio.create_task(_load_sessions())
+    asyncio.create_task(_load_all_sessions())
     start_scheduler()
     logger.info("Bot running. Ctrl+C to stop.")
-
-    # Attach warn handler to all user clients
-    for _uid, _uc in list(user_clients.items()):
-        try:
-            _uc.add_handler(
-                pyrogram.handlers.MessageHandler(
-                    _handle_warn_for_client,
-                    filters.group & filters.incoming
-                )
-            )
-        except Exception:
-            pass
 
     try:
         await asyncio.Future()
@@ -1684,7 +1663,10 @@ async def main():
                 await uc.stop()
             except Exception:
                 pass
-        await bot_app.stop()
+        try:
+            await bot_app.stop()
+        except Exception:
+            pass
         logger.info("Shutdown complete.")
 
 
