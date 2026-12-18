@@ -1597,6 +1597,10 @@ async def listkeywords_cmd(client, message: Message):
     await message.reply(f"Keywords (Page {page+1}) — Total: {total}\n\n" + "\n".join(lines) + f"\n\nNext: /listkeywords {page+2}")
 
 
+@bot_app.on_message()
+async def catch_all(client, message: Message):
+    logger.info(f"[CATCH-ALL] from={getattr(message.from_user, 'id', '?')} chat={message.chat.id} text={message.text}")
+
 @bot_app.on_message(filters.private & ~allowed_filter)
 async def unauthorized(client, message: Message):
     logger.warning(f"[UNAUTH] msg from {message.from_user.id}: {message.text}")
