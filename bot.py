@@ -1612,23 +1612,15 @@ async def debug_all(client, message: Message):
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 async def main():
+    await bot_app.start()
+    logger.info("Bot client started.")
+
     # Start Owner user client
     await user_app.start()
     user_clients[config.OWNER_ID] = user_app
     set_client(user_app, config.OWNER_ID)
     register_client(config.OWNER_ID, user_app)
-    # Save owner session string to DB for Railway restarts
-    try:
-        if not _owner_sstr:
-            sstr = await user_app.export_session_string()
-            update_user_session(config.OWNER_ID, phone=config.PHONE_NUMBER, session_string=sstr)
-            logger.info("Owner session string saved to DB.")
-    except Exception:
-        pass
     logger.info("Owner user client started.")
-
-    await bot_app.start()
-    logger.info("Bot client started.")
 
     # Load saved user sessions in background (non-blocking)
     async def _load_sessions():
