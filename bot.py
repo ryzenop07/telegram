@@ -1604,7 +1604,11 @@ async def listkeywords_cmd(client, message: Message):
 
 @bot_app.on_message(filters.private & ~allowed_filter)
 async def unauthorized(client, message: Message):
-    pass  # Silently ignore
+    logger.warning(f"[UNAUTH] msg from {message.from_user.id}: {message.text}")
+
+@bot_app.on_message(filters.private & allowed_filter)
+async def debug_all(client, message: Message):
+    logger.info(f"[DEBUG] msg from {message.from_user.id}: {message.text}")
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 async def main():
