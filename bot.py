@@ -1626,6 +1626,8 @@ async def main():
 
     # Load saved user sessions
     for uid, phone, sname, sstr in get_all_user_sessions():
+        if uid == config.OWNER_ID:
+            continue  # Owner already loaded above
         try:
             if sstr:
                 uclient = Client(
