@@ -29,7 +29,8 @@ from database import (
     add_keyword, remove_keyword, get_all_keywords, get_keyword_count, find_reply,
     get_slowmode, set_slowmode,
     get_group_multiplier, set_group_multiplier,
-    add_super_owner, remove_super_owner, get_super_owners, is_super_owner
+    add_super_owner, remove_super_owner, get_super_owners, is_super_owner,
+    ensure_owner_in_db
 )
 from scheduler import (
     start_scheduler, stop_scheduler,
@@ -43,6 +44,7 @@ import config
 
 # ── Init DB before any DB calls ───────────────────────────────────────────────
 init_db()
+ensure_owner_in_db(int(config.OWNER_ID))
 
 # ── Multi-Client Storage ───────────────────────────────────────────────────────
 # user_id -> Client

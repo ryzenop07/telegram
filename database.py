@@ -109,6 +109,21 @@ def init_db():
             conn.close()
 
 
+def ensure_owner_in_db(owner_id: int):
+    """Make sure owner is always in allowed_users."""
+    conn = None
+    try:
+        conn = sqlite3.connect(DB_NAME)
+        c = conn.cursor()
+        c.execute("INSERT OR IGNORE INTO allowed_users (user_id, added_by) VALUES (?,?)", (owner_id, owner_id))
+        conn.commit()
+    except Exception as e:
+        logger.error(f"ensure_owner_in_db error: {e}")
+    finally:
+        if conn:
+            conn.close()
+
+
 def add_allowed_user(user_id, added_by):
     conn = None
     try:
