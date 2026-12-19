@@ -1647,5 +1647,10 @@ async def _on_bot_start(client):
     logger.info("Bot running.")
     asyncio.create_task(_load_sessions())
 
+async def main():
+    await bot_app.start()
+    await _on_bot_start(bot_app)
+    await asyncio.get_event_loop().create_future()  # run forever
+
 if __name__ == "__main__":
-    bot_app.run(_on_bot_start(bot_app))
+    asyncio.run(main())
