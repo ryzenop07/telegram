@@ -1597,121 +1597,55 @@ async def listkeywords_cmd(client, message: Message):
     await message.reply(f"Keywords (Page {page+1}) — Total: {total}\n\n" + "\n".join(lines) + f"\n\nNext: /listkeywords {page+2}")
 
 
-@bot_app.on_message()
+@bot_app.on_message(group=1)
 async def catch_all(client, message: Message):
     logger.info(f"[CATCH-ALL] from={getattr(message.from_user, 'id', '?')} chat={message.chat.id} text={message.text}")
 
-@bot_app.on_message(filters.private & ~allowed_filter)
+@bot_app.on_message(filters.private & ~allowed_filter, group=1)
 async def unauthorized(client, message: Message):
-    logger.warning(f"[UNAUTH] msg from {message.from_user.id}: {message.text}")
+    logger.warning(f"[UNAUTH] msg from {getattr(message.from_user, 'id', '?')}: {message.text}")
 
-@bot_app.on_message(filters.private & allowed_filter)
+@bot_app.on_message(filters.private & allowed_filter, group=1)
 async def debug_all(client, message: Message):
     logger.info(f"[DEBUG] msg from {message.from_user.id}: {message.text}")
 
 # ── Main ───────────────────────────────────────────────────────────────────────
-async def main():
-    await bot_app.start()
+async def _load_sessions():
+    await asyncio.sleep(3)
+    if user_app is not None:
+        try:
+            await user_app.start()
+            user_clients[config.OWNER_ID] = user_app
+            set_client(user_app, config.OWNER_ID)
+            register_client(config.OWNER_ID, user_app)
+            logger.info("Owner user client started.")
+        except Exception as e:
+            logger.error(f"Failed to start owner user_app: {e}")
+    for uid, phone, sname, sstr in get_all_user_sessions():
+        if uid == config.OWNER_ID:
+            continue
+        try:
+            uclient = Client(
+                f"user_{uid}",
+                api_id=config.API_ID,
+                api_hash=config.API_HASH,
+                session_string=sstr,
+                in_memory=True,
+                parse_mode=ParseMode.MARKDOWN
+            )
+            await uclient.start()
+            user_clients[uid] = uclient
+            set_client(uclient, uid)
+            register_client(uid, uclient)
+            logger.info(f"Loaded session for user {uid}")
+        except Exception as e:
+            logger.error(f"Failed to start session for user {uid}: {e}")
+
+async def _on_bot_start(client):
     logger.info("Bot client started.")
     start_scheduler()
-    logger.info("Bot running. Ctrl+C to stop.")
-
-    async def _load_all_sessions():
-        await asyncio.sleep(5)  # Wait 5s — let bot_app dispatcher fully settle
-        if user_app is not None:
-            try:
-                await user_app.start()
-                user_clients[config.OWNER_ID] = user_app
-                set_client(user_app, config.OWNER_ID)
-                register_client(config.OWNER_ID, user_app)
-                logger.info("Owner user client started.")
-            except Exception as e:
-                logger.error(f"Failed to start owner user_app: {e}")
-        else:
-            logger.warning("Owner user_app is None — skipping. Use /login or /session.")
-        for uid, phone, sname, sstr in get_all_user_sessions():
-            if uid == config.OWNER_ID:
-                continue
-            try:
-                uclient = Client(
-                    f"user_{uid}",
-                    api_id=config.API_ID,
-                    api_hash=config.API_HASH,
-                    session_string=sstr,
-                    in_memory=True,
-                    parse_mode=ParseMode.MARKDOWN
-                ) if sstr else Client(
-                    sname,
-                    api_id=config.API_ID,
-                    api_hash=config.API_HASH,
-                    parse_mode=ParseMode.MARKDOWN
-                )
-                await uclient.start()
-                user_clients[uid] = uclient
-                set_client(uclient, uid)
-                register_client(uid, uclient)
-                logger.info(f"Loaded session for user {uid}")
-                asyncio.create_task(auto_join_db_groups(uclient, uid))
-            except Exception as e:
-                logger.error(f"Failed to start session for user {uid}: {e}")
-
-    asyncio.create_task(_load_all_sessions())
-
-    try:
-        await asyncio.Future()
-    except (KeyboardInterrupt, asyncio.CancelledError):
-        pass
-    finally:
-        stop_scheduler()
-        for uc in list(user_clients.values()):
-            try:
-                await uc.stop()
-            except Exception:
-                pass
-        try:
-            await bot_app.stop()
-        except Exception:
-            pass
-        logger.info("Shutdown complete.")
-
-
-# ── Protectron warn auto-backoff ─────────────────────────────────────────────
-WARN_KEYWORDS = ["warn", "warned", "warning", "⚠️", "🚨"]
-_me_cache: dict = {}
-
-def _is_warn_message(text: str, username: str, user_id: int) -> bool:
-    if not text:
-        return False
-    tl = text.lower()
-    has_warn = any(w in tl for w in WARN_KEYWORDS)
-    has_mention = (f"@{username.lower()}" in tl if username else False) or (str(user_id) in text)
-    return has_warn and has_mention
-
-async def _handle_warn_for_client(uclient, message):
-    try:
-        uid = uclient.me.id if uclient.me else None
-        if uid is None:
-            if id(uclient) in _me_cache:
-                me = _me_cache[id(uclient)]
-            else:
-                me = await uclient.get_me()
-                _me_cache[id(uclient)] = me
-        else:
-            me = uclient.me
-        text = message.text or message.caption or ""
-        if not _is_warn_message(text, me.username or "", me.id):
-            return
-        chat_id = message.chat.id
-        old = get_group_multiplier(chat_id)
-        new_mult = round(old * 2, 2)
-        set_group_multiplier(chat_id, new_mult)
-        logger.info(f"[warn-detect] {chat_id} multiplier {old} → {new_mult} (Protectron warn)")
-    except Exception as e:
-        logger.warning(f"[warn-detect] error: {e}")
-
+    logger.info("Bot running.")
+    asyncio.create_task(_load_sessions())
 
 if __name__ == "__main__":
-    try:
-        asyncio.run(main())
-    except KeyboardInterrupt:
-        logger.info("Bot stopped by user.")
+    bot_app.run(_on_bot_start(bot_app))
