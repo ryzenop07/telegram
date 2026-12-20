@@ -1668,4 +1668,8 @@ async def _on_bot_start(client):
     asyncio.create_task(_load_sessions())
 
 if __name__ == "__main__":
-    bot_app.run(_on_bot_start(bot_app))
+    loop = asyncio.get_event_loop()
+    loop.run_until_complete(bot_app.start())
+    loop.run_until_complete(_on_bot_start(bot_app))
+    logger.info("Bot is idle and listening...")
+    loop.run_forever()
