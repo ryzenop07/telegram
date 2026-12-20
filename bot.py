@@ -1651,12 +1651,7 @@ async def main():
     await bot_app.start()
     await _on_bot_start(bot_app)
     logger.info("Bot is idle and listening...")
-    await asyncio.Event().wait()  # block forever
+    await asyncio.Event().wait()
 
 if __name__ == "__main__":
-    import os
-    # Remove stale session file to avoid conflicts
-    if os.path.exists("bot_session.session"):
-        os.remove("bot_session.session")
-        logger.info("Removed stale bot_session.session")
     asyncio.run(main())
