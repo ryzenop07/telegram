@@ -1609,29 +1609,6 @@ async def catch_all(client, message: Message):
     text = message.text or message.caption or "[no text]"
     is_allowed = message.from_user and is_user_allowed(message.from_user.id, config.OWNER_ID)
     logger.info(f"[MSG RECEIVED] from={uid} chat={message.chat.id} text='{text}' allowed={is_allowed}")
-    if not is_allowed:
-        logger.warning(f"[BLOCKED] User {uid} not in allowed_users — command ignored")
-        return
-    if text.startswith("/"):
-        cmd = text.split()[0].lower()
-        logger.info(f"[CMD] '{cmd}' from {uid} — checking handlers...")
-        # Check if command matched any handler
-        known_cmds = ["/help","/login","/otp","/password","/session","/myaccount","/logout",
-                      "/addgroup","/removegroup","/listgroups","/syncgroups","/autojoin",
-                      "/scanchannel","/stopscan","/spam","/spamgroup","/stopspam",
-                      "/schedule","/interval","/stop","/listjobs","/faillist","/clearfail",
-                      "/addkeyword","/removekeyword","/listkeywords","/adduser","/removeuser",
-                      "/listusers","/getsession","/gsotp","/gspwd","/addsuperowner",
-                      "/removesuperowner","/listsuperowners"]
-        if cmd not in known_cmds:
-            logger.warning(f"[UNKNOWN CMD] '{cmd}' — no handler registered")
-        else:
-            logger.info(f"[CMD OK] '{cmd}' handler exists — should have responded")
-            # Force reply if handler didn't respond
-            try:
-                await message.reply(f"⚠️ Handler triggered but no response came. Check logs.")
-            except Exception as e:
-                logger.error(f"[FORCE REPLY ERROR] {e}")
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 async def _load_sessions():
