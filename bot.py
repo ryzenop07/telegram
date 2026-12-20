@@ -1672,8 +1672,8 @@ if __name__ == "__main__":
         logger.info("Bot running.")
 
     from pyrogram import idle as _idle
-    _loop.run_until_complete(bot_app.start())
+    bot_app.start()
     logger.info("Bot client started.")
     _loop.run_until_complete(_on_start())
     _loop.run_until_complete(_idle())
-    _loop.run_until_complete(bot_app.stop())
+    bot_app.stop()
