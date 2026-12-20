@@ -192,6 +192,7 @@ async def join_and_add(target: str, added_by: int = 0):
 # ── /help ──────────────────────────────────────────────────────────────────────
 @bot_app.on_message(filters.command("help") & filters.private & allowed_filter)
 async def help_cmd(client, message: Message):
+    logger.info(f"[HELP] handler triggered by {message.from_user.id}")
     is_owner = message.from_user.id == config.OWNER_ID
     is_super = is_owner or is_super_owner(message.from_user.id)
     owner_section = (
@@ -1600,15 +1601,33 @@ async def listkeywords_cmd(client, message: Message):
 
 @bot_app.on_message(group=1)
 async def catch_all(client, message: Message):
-    logger.info(f"[CATCH-ALL] from={getattr(message.from_user, 'id', '?')} chat={message.chat.id} text={message.text}")
-
-@bot_app.on_message(filters.private & ~allowed_filter, group=1)
-async def unauthorized(client, message: Message):
-    logger.warning(f"[UNAUTH] msg from {getattr(message.from_user, 'id', '?')}: {message.text}")
-
-@bot_app.on_message(filters.private & allowed_filter, group=1)
-async def debug_all(client, message: Message):
-    logger.info(f"[DEBUG] msg from {message.from_user.id}: {message.text}")
+    uid = getattr(message.from_user, 'id', '?')
+    text = message.text or message.caption or "[no text]"
+    is_allowed = message.from_user and is_user_allowed(message.from_user.id, config.OWNER_ID)
+    logger.info(f"[MSG RECEIVED] from={uid} chat={message.chat.id} text='{text}' allowed={is_allowed}")
+    if not is_allowed:
+        logger.warning(f"[BLOCKED] User {uid} not in allowed_users — command ignored")
+        return
+    if text.startswith("/"):
+        cmd = text.split()[0].lower()
+        logger.info(f"[CMD] '{cmd}' from {uid} — checking handlers...")
+        # Check if command matched any handler
+        known_cmds = ["/help","/login","/otp","/password","/session","/myaccount","/logout",
+                      "/addgroup","/removegroup","/listgroups","/syncgroups","/autojoin",
+                      "/scanchannel","/stopscan","/spam","/spamgroup","/stopspam",
+                      "/schedule","/interval","/stop","/listjobs","/faillist","/clearfail",
+                      "/addkeyword","/removekeyword","/listkeywords","/adduser","/removeuser",
+                      "/listusers","/getsession","/gsotp","/gspwd","/addsuperowner",
+                      "/removesuperowner","/listsuperowners"]
+        if cmd not in known_cmds:
+            logger.warning(f"[UNKNOWN CMD] '{cmd}' — no handler registered")
+        else:
+            logger.info(f"[CMD OK] '{cmd}' handler exists — should have responded")
+            # Force reply if handler didn't respond
+            try:
+                await message.reply(f"⚠️ Handler triggered but no response came. Check logs.")
+            except Exception as e:
+                logger.error(f"[FORCE REPLY ERROR] {e}")
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 async def _load_sessions():
