@@ -73,17 +73,18 @@ else:
     user_app = None
     logger.warning("[startup] No owner session — user_app will not start. Use /login or /session.")
 
-def _make_bot_app():
-    return Client(
-        name="bot_session",
-        api_id=config.API_ID,
-        api_hash=config.API_HASH,
-        bot_token=config.BOT_TOKEN,
-        parse_mode=ParseMode.MARKDOWN,
-        workdir="/root/telegram"
-    )
+# Set event loop BEFORE creating bot_app — avoids "different loop" error
+_loop = asyncio.new_event_loop()
+asyncio.set_event_loop(_loop)
 
-bot_app = _make_bot_app()
+bot_app = Client(
+    name="bot_session",
+    api_id=config.API_ID,
+    api_hash=config.API_HASH,
+    bot_token=config.BOT_TOKEN,
+    parse_mode=ParseMode.MARKDOWN,
+    workdir="/root/telegram"
+)
 
 def get_user_client(uid: int):
     """Return Pyrogram user client for given Telegram user ID."""
