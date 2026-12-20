@@ -1666,10 +1666,14 @@ async def _load_sessions():
             logger.error(f"Failed to start session for user {uid}: {e}")
 
 if __name__ == "__main__":
-    async def _startup():
-        logger.info("Bot client started.")
+    async def _on_start():
         start_scheduler()
-        logger.info("Bot running.")
         _loop.create_task(_load_sessions())
+        logger.info("Bot running.")
 
-    bot_app.run(_startup())
+    from pyrogram import idle as _idle
+    _loop.run_until_complete(bot_app.start())
+    logger.info("Bot client started.")
+    _loop.run_until_complete(_on_start())
+    _loop.run_until_complete(_idle())
+    _loop.run_until_complete(bot_app.stop())
