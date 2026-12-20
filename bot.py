@@ -73,14 +73,17 @@ else:
     user_app = None
     logger.warning("[startup] No owner session — user_app will not start. Use /login or /session.")
 
-bot_app = Client(
-    name="bot_session",
-    api_id=config.API_ID,
-    api_hash=config.API_HASH,
-    bot_token=config.BOT_TOKEN,
-    parse_mode=ParseMode.MARKDOWN,
-    workdir="/root/telegram"
-)
+def _make_bot_app():
+    return Client(
+        name="bot_session",
+        api_id=config.API_ID,
+        api_hash=config.API_HASH,
+        bot_token=config.BOT_TOKEN,
+        parse_mode=ParseMode.MARKDOWN,
+        workdir="/root/telegram"
+    )
+
+bot_app = _make_bot_app()
 
 def get_user_client(uid: int):
     """Return Pyrogram user client for given Telegram user ID."""
@@ -1661,11 +1664,11 @@ async def _load_sessions():
         except Exception as e:
             logger.error(f"Failed to start session for user {uid}: {e}")
 
-async def _on_bot_start(client):
-    logger.info("Bot client started.")
-    start_scheduler()
-    logger.info("Bot running.")
-    asyncio.get_event_loop().create_task(_load_sessions())
-
 if __name__ == "__main__":
-    bot_app.run(_on_bot_start(bot_app))
+    async def _startup():
+        logger.info("Bot client started.")
+        start_scheduler()
+        logger.info("Bot running.")
+        asyncio.get_event_loop().create_task(_load_sessions())
+
+    bot_app.run(_startup())
