@@ -74,12 +74,12 @@ else:
     logger.warning("[startup] No owner session — user_app will not start. Use /login or /session.")
 
 bot_app = Client(
-    "bot_session",
+    name="bot_session",
     api_id=config.API_ID,
     api_hash=config.API_HASH,
     bot_token=config.BOT_TOKEN,
-    in_memory=True,
-    parse_mode=ParseMode.MARKDOWN
+    parse_mode=ParseMode.MARKDOWN,
+    workdir="/root/telegram"
 )
 
 def get_user_client(uid: int):
