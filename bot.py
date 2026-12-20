@@ -1665,13 +1665,7 @@ async def _on_bot_start(client):
     logger.info("Bot client started.")
     start_scheduler()
     logger.info("Bot running.")
-    asyncio.create_task(_load_sessions())
-
-async def main():
-    async with bot_app:
-        await _on_bot_start(bot_app)
-        logger.info("Bot is idle and listening...")
-        await asyncio.Event().wait()
+    asyncio.get_event_loop().create_task(_load_sessions())
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    bot_app.run(_on_bot_start(bot_app))
