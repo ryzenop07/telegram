@@ -73,7 +73,7 @@ else:
     user_app = None
     logger.warning("[startup] No owner session — user_app will not start. Use /login or /session.")
 
-# Set event loop BEFORE creating bot_app — avoids "different loop" error
+# Event loop set karo PEHLE bot_app banane se — avoids "different loop" error
 _loop = asyncio.new_event_loop()
 asyncio.set_event_loop(_loop)
 
@@ -1666,15 +1666,10 @@ async def _load_sessions():
             logger.error(f"Failed to start session for user {uid}: {e}")
 
 if __name__ == "__main__":
-    from pyrogram import idle
-
-    async def _main():
-        await bot_app.start()
+    async def _startup():
         logger.info("Bot client started.")
         start_scheduler()
         logger.info("Bot running.")
-        asyncio.create_task(_load_sessions())
-        await idle()
-        await bot_app.stop()
+        _loop.create_task(_load_sessions())
 
-    asyncio.run(_main())
+    bot_app.run(_startup())
