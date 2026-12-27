@@ -307,7 +307,16 @@ async def spread_spam_loop(job_id: str, chat_ids: list, message: str,
             logger.error(f"[spam] No client for user {user_id} — stopping job")
             break
 
-        # Daily Limit check removed
+        # Sync with DB — fresh groups fetch (new groups added via syncgroups will be picked up)
+        from database import get_all_groups
+        pinned = _pinned_groups.get(user_id, set())
+        fresh = get_all_groups(user_id)
+        # Only update if not a pinned/spamgroup job
+        if not pinned or not any(c in pinned for c in chat_ids):
+            for cid in fresh:
+                if cid not in next_send:
+                    next_send[cid] = now()
+            chat_ids[:] = fresh  # in-place update
 
         sent_any = False
         for chat_id in list(chat_ids):
@@ -322,21 +331,16 @@ async def spread_spam_loop(job_id: str, chat_ids: list, message: str,
             custom_msg = get_group_custom_message(user_id, chat_id)
             varied_msg = _vary_message(custom_msg if custom_msg else message)
 
-            sent = False
             try:
                 sent = await _send_with_retry(client, chat_id, varied_msg, multiplier, user_id=user_id, delete_prev=False)
                 if sent:
                     _increment_daily(user_id)
                     sent_any = True
-                elif _error_counts.get(chat_id, 0) == 0 and not sent:
-                    # Permanently failed — remove from active list
-                    if chat_id in chat_ids:
-                        chat_ids.remove(chat_id)
-                        logger.info(f"[spam] {chat_id} removed from active list (permanent fail)")
             except asyncio.CancelledError:
                 return
             except Exception as e:
                 logger.warning(f"[spam] Error {chat_id}: {e}")
+                sent = False
 
             # Re-fetch slowmode in case SlowmodeWait just updated it
             slowmode = get_slowmode(chat_id)
