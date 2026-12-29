@@ -38,7 +38,8 @@ from scheduler import (
     send_interval_message, set_client,
     register_client, unregister_client, scheduler,
     start_spread_spam, stop_spread_spam,
-    stop_all_spread_spam, get_spread_jobs, get_pinned_groups
+    stop_all_spread_spam, get_spread_jobs, get_pinned_groups,
+    reset_backoff
 )
 import config
 
@@ -1493,6 +1494,7 @@ async def spam_cmd(client, message: Message):
 async def stopspam_cmd(client, message: Message):
     uid = message.from_user.id
     count = stop_all_spread_spam(uid)
+    reset_backoff(uid)
     if count:
         await message.reply(f"🛑 Spam band — `{count}` job(s) stop ho gayi.")
     else:

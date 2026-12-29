@@ -396,6 +396,14 @@ def stop_all_spread_spam(user_id: int) -> int:
     return len(to_stop)
 
 
+def reset_backoff(user_id: int):
+    """Clear backoff for all groups of this user."""
+    from database import get_all_groups
+    for chat_id in get_all_groups(user_id):
+        _group_backoff.pop(chat_id, None)
+    logger.info(f"[backoff] Reset for user {user_id}")
+
+
 def get_pinned_groups(user_id: int) -> set:
     return _pinned_groups.get(user_id, set())
 
