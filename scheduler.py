@@ -338,13 +338,13 @@ async def spread_spam_loop(job_id: str, chat_ids: list, message: str,
             slowmode = get_slowmode(chat_id)
             backoff = _group_backoff.get(chat_id, 0)
             jitter = random.randint(1, 3)
-            wait = max(slowmode, backoff) + jitter
+            wait = max(gap_seconds, slowmode, backoff) + jitter
             # Slowly reduce backoff over time (decay)
             if backoff > 0:
                 _group_backoff[chat_id] = max(0, int(backoff * 0.8))
                 logger.info(f"📉 Group {chat_id} backoff decayed to {_group_backoff[chat_id]}s")
             next_send[chat_id] = now() + wait
-            logger.info(f"[spam] {chat_id} next in {wait}s (slowmode={slowmode}s, backoff={backoff}s)")
+            logger.info(f"[spam] {chat_id} next in {wait}s (gap={gap_seconds}s, slowmode={slowmode}s, backoff={backoff}s)")
 
             try:
                 await asyncio.sleep(random.randint(1, 3))
