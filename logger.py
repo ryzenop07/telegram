@@ -72,6 +72,20 @@ def patch_pyrogram_session():
 
         Client.get_messages = _patched_get_messages
 
+        # ── Patch 3: handle_updates → suppress ValueError for unknown peers ──
+        _orig_handle_updates = Client.handle_updates
+
+        async def _patched_handle_updates(self, updates):
+            try:
+                await _orig_handle_updates(self, updates)
+            except ValueError as e:
+                if "Peer id invalid" in str(e):
+                    pass  # Unknown peer — harmless, ignore
+                else:
+                    raise
+
+        Client.handle_updates = _patched_handle_updates
+
         # ── Patch 2: Session.invoke → don't retry on permanent errors ────────
         _orig_invoke = Session.invoke
         from pyrogram.errors import SlowmodeWait
