@@ -82,20 +82,12 @@ async def _send_with_retry(client, chat_id: int, message: str, multiplier: float
 
     except FloodWait as e:
         wait = e.value + 5
-        logger.warning(f"⏳ FloodWait {wait}s for {chat_id}")
-        # Backoff badha do — har FloodWait pe 1.5x
         current = _group_backoff.get(chat_id, 0)
         _group_backoff[chat_id] = min(int(max(wait, current) * 1.5), 3600)
-        logger.warning(f"🔺 Group {chat_id} backoff set to {_group_backoff[chat_id]}s")
-        await asyncio.sleep(wait)
-        try:
-            sent = await client.send_message(chat_id, message)
-            _error_counts[chat_id] = 0
-            return True
-        except Exception as e2:
-            logger.error(f"Retry failed {chat_id}: {e2}")
-            _increment_error(chat_id)
-            return False
+        logger.warning(f"⏳ FloodWait {wait}s for {chat_id} — backoff set to {_group_backoff[chat_id]}s, skipping")
+        # Don't retry immediately — let spread_spam_loop handle next_send via backoff
+        _increment_error(chat_id)
+        return False
 
     except SlowmodeWait as e:
         logger.warning(f"⏳ SlowmodeWait {e.value}s for {chat_id} — skipping")

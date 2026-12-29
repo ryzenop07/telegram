@@ -27,6 +27,7 @@ def init_db():
             ("interval_multiplier", "REAL DEFAULT 1.0"),
             ("is_failed", "INTEGER DEFAULT 0"),
             ("added_by", "INTEGER DEFAULT 0"),
+            ("slowmode_delay", "INTEGER DEFAULT 0"),
         ]:
             try:
                 c.execute(f"ALTER TABLE groups ADD COLUMN {col} {definition}")
