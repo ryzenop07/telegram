@@ -347,7 +347,7 @@ async def spread_spam_loop(job_id: str, chat_ids: list, message: str,
             logger.info(f"[spam] {chat_id} next in {wait}s (gap={gap_seconds}s, slowmode={slowmode}s, backoff={backoff}s)")
 
             try:
-                await asyncio.sleep(random.randint(1, 3))
+                await asyncio.sleep(random.randint(3, 5))
             except asyncio.CancelledError:
                 return
 
