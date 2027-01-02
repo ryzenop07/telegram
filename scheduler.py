@@ -78,7 +78,7 @@ async def _send_with_retry(client, chat_id: int, message: str, multiplier: float
         _error_counts[chat_id] = 0
         if multiplier > 1.0:
             set_group_multiplier(chat_id, max(1.0, round(multiplier * 0.9, 2)))
-        return True
+        return sent  # return message object so caller can check msg_id
 
     except FloodWait as e:
         wait = e.value + 5
@@ -323,8 +323,12 @@ async def spread_spam_loop(job_id: str, chat_ids: list, message: str,
             custom_msg = get_group_custom_message(user_id, chat_id)
             varied_msg = _vary_message(custom_msg if custom_msg else message)
 
+            sent_msg_id = None
             try:
-                sent = await _send_with_retry(client, chat_id, varied_msg, multiplier, user_id=user_id, delete_prev=False)
+                sent_result = await _send_with_retry(client, chat_id, varied_msg, multiplier, user_id=user_id, delete_prev=False)
+                if sent_result and hasattr(sent_result, 'id'):
+                    sent_msg_id = sent_result.id
+                sent = bool(sent_result)
                 if sent:
                     _increment_daily(user_id)
                     sent_any = True
@@ -334,20 +338,42 @@ async def spread_spam_loop(job_id: str, chat_ids: list, message: str,
                 logger.warning(f"[spam] Error {chat_id}: {e}")
                 sent = False
 
+            # ── Check if group bot deleted our message (protection warning) ──
+            if sent and sent_msg_id:
+                await asyncio.sleep(5)
+                try:
+                    check = await client.get_messages(chat_id, sent_msg_id)
+                    if check is None or (hasattr(check, 'empty') and check.empty):
+                        # Message deleted — group bot protection, increase gap by 10s
+                        current_gap = _group_backoff.get(chat_id, 0)
+                        _group_backoff[chat_id] = current_gap + 10
+                        logger.warning(f"⚠️ Message deleted by group bot {chat_id} — gap +10s → {_group_backoff[chat_id]}s")
+                except asyncio.CancelledError:
+                    return
+                except Exception:
+                    pass
+
             # Re-fetch slowmode in case SlowmodeWait just updated it
             slowmode = get_slowmode(chat_id)
             backoff = _group_backoff.get(chat_id, 0)
             jitter = random.randint(1, 3)
-            wait = max(gap_seconds, slowmode, backoff) + jitter
+            # Slowmode group → exact slowmode, normal → 2-3s, gap_seconds override if set
+            if gap_seconds > 0:
+                base = gap_seconds
+            elif slowmode > 0:
+                base = slowmode
+            else:
+                base = random.randint(2, 3)
+            wait = max(base, backoff) + jitter
             # Slowly reduce backoff over time (decay)
             if backoff > 0:
                 _group_backoff[chat_id] = max(0, int(backoff * 0.8))
                 logger.info(f"📉 Group {chat_id} backoff decayed to {_group_backoff[chat_id]}s")
             next_send[chat_id] = now() + wait
-            logger.info(f"[spam] {chat_id} next in {wait}s (gap={gap_seconds}s, slowmode={slowmode}s, backoff={backoff}s)")
+            logger.info(f"[spam] {chat_id} next in {wait}s (base={base}s, slowmode={slowmode}s, backoff={backoff}s)")
 
             try:
-                await asyncio.sleep(random.randint(3, 5))
+                await asyncio.sleep(random.randint(2, 4))
             except asyncio.CancelledError:
                 return
 
